@@ -260,10 +260,11 @@ def get_sealed_products(set_name, timeout=30):
     Sealed products sit in the set's group alongside the cards but carry
     no card number, so they're matched by name: '... - Booster Display'
     (LOF's Carbonite one is named '... Booster Box'), '... - Spotlight
-    Deck: <Leader>' and '... - Spotlight Deck Pair: <A> & <B>'. The
-    6-deck Spotlight Deck Display case and cards like 'Display Piece'
-    are skipped. Returns a dict with whichever exist:
-        'booster', 'carbonite', 'spotlight_pair': entry
+    Deck: <Leader>', '... - Spotlight Deck Pair: <A> & <B>' and
+    '... - Starter Box' (IC27). The 6-deck Spotlight Deck Display case,
+    display / starter box cases, and cards like 'Display Piece' are
+    skipped. Returns a dict with whichever exist:
+        'booster', 'carbonite', 'spotlight_pair', 'starter': entry
         'spotlight_decks': [entry, ...] in TCGplayer productId order,
                            each with an extra 'leader' key
     where entry is {'name', 'product_id', 'market', 'low'}. None on failure.
@@ -290,6 +291,8 @@ def get_sealed_products(set_name, timeout=30):
             sealed['spotlight_decks'].append(entry)
         elif ' - Spotlight Deck Pair: ' in name:
             sealed['spotlight_pair'] = entry
+        elif name.endswith(' - Starter Box'):
+            sealed['starter'] = entry
         elif name.endswith(('Booster Display', 'Booster Box')):
             kind = 'carbonite' if 'Carbonite' in name else 'booster'
             sealed[kind] = entry

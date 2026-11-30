@@ -13,7 +13,7 @@ Usage:
     uv run python generate_buy_list.py                  # every set tab found
     uv run python generate_buy_list.py law ash          # specific sets
     uv run python generate_buy_list.py --all            # include leaders/bases
-    uv run python generate_buy_list.py --max-price 2.00 # only cards at/under $2.00 market
+    uv run python generate_buy_list.py --max-price 2.00 # only cards at/under $2.00 (low price)
     uv run python generate_buy_list.py --max-count 1    # target 1 copy instead of a playset
     uv run python generate_buy_list.py -o wants.txt     # write to a file instead
     uv run python generate_buy_list.py --cart           # open a TCGplayer Mass Entry cart
@@ -150,17 +150,18 @@ def build_set_section(set_name, missing, price_map, blanks=0, over_limit=0):
 
 
 def filter_by_price(missing, price_map, max_price):
-    """Split missing cards into (kept, over_limit_count) by market price.
+    """Split missing cards into (kept, over_limit_count) by low price.
 
-    Cards with no market price (n/a, e.g. presale) are kept — the limit
-    only excludes cards known to cost more than max_price.
+    Uses the low price, falling back to market when there's no low. Cards
+    with neither (n/a, e.g. presale) are kept — the limit only excludes
+    cards known to cost more than max_price.
     """
     kept = []
     over_limit = 0
     for card in missing:
         entry = (price_map or {}).get(card['number'].zfill(3))
-        market = entry['market'] if entry else None
-        if market is not None and market > max_price:
+        price = comparable_price(entry)
+        if price is not None and price > max_price:
             over_limit += 1
         else:
             kept.append(card)
@@ -218,10 +219,10 @@ def open_cart(items, unlisted):
 
 
 def comparable_price(entry):
-    """Market price, falling back to low (serialized often has no market)."""
+    """Low price, falling back to market when a printing has no low."""
     if entry is None:
         return None
-    return entry['market'] if entry['market'] is not None else entry['low']
+    return entry['low'] if entry['low'] is not None else entry['market']
 
 
 def cheapest_prestige_tier(card):
@@ -289,7 +290,7 @@ def generate_prestige_buy_list(set_names, output_path=None, max_price=None,
         f'SWU Prestige Buy List — generated {today}',
         '1 copy of each prestige card with a blank column E, at the cheapest of '
         'P1 (Prestige) / P2 (Prestige Foil) / P3 (Serialized).',
-        'Prices: TCGplayer via tcgcsv.com (market, or low when no market).',
+        'Prices: TCGplayer via tcgcsv.com (low, or market when no low).',
     ]
     if max_price is not None:
         lines.append(f'Price limit: cards over {format_money(max_price)} excluded.')
@@ -328,9 +329,11 @@ def generate_prestige_buy_list(set_names, output_path=None, max_price=None,
                 set_total += price
             market = entry['market'] if entry else None
             low = entry['low'] if entry else None
+            version = (f"{card['code']} {card['tag'].strip('()')}"
+                       if card['code'] else 'no price')
             lines.append(
                 f"  1x {card['number']:>3} {card['name']:<40.40} "
-                f"{card['rarity'] or '?'} {card['code'] or '--'}  market {format_money(market):>9}  "
+                f"{card['rarity'] or '?'}  {version:<17}  market {format_money(market):>9}  "
                 f"low {format_money(low):>9}"
             )
             if cart:
@@ -370,7 +373,7 @@ def generate_buy_list(set_names, output_path=None, include_leaders_bases=False,
     if not include_leaders_bases:
         lines.append('Leaders and bases excluded (run with --all to include them).')
     if max_price is not None:
-        lines.append(f'Price limit: cards with a market price over '
+        lines.append(f'Price limit: cards with a low price over '
                      f'{format_money(max_price)} excluded.')
     lines.append('')
     grand_market = grand_low = 0.0

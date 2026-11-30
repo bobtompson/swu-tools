@@ -83,7 +83,7 @@ def update_promo_tabs(tab_titles, refresh):
 
 
 def update_sealed():
-    rows = sealed_prices.collect_prices(swudb.MAIN_SETS)
+    rows = sealed_prices.collect_prices(sealed_prices.SEALED_SETS)
     if not rows:
         raise RuntimeError('no sealed product data found')
     sealed_prices.update_sheet(rows)

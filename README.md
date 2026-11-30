@@ -224,7 +224,7 @@ uv run python update_all_prices.py --only sets sealed # selected steps: sets, co
 uv run python generate_buy_list.py               # every set tab in the sheet
 uv run python generate_buy_list.py law ash       # specific sets
 uv run python generate_buy_list.py --all         # include leaders and bases
-uv run python generate_buy_list.py --max-price 2.00  # only cards at/under $2.00 market
+uv run python generate_buy_list.py --max-price 2.00  # only cards at/under $2.00 (low price)
 uv run python generate_buy_list.py --max-count 1     # target 1 copy per card instead of a playset of 3
 uv run python generate_buy_list.py -o wants.txt  # write to a file instead of the console
 uv run python generate_buy_list.py --cart        # also open TCGplayer Mass Entry pre-filled
