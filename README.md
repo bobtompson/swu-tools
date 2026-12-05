@@ -15,7 +15,7 @@ Note: If you are not sure how to do this. ChatGPT generated a step by step how-t
 
 ## Files
 - `main.py` will download card lists as json from a swudb api into a pandas dataframe. It then will pull cards names and rarity into the columns I specify.
-- `./lib/swudb.py` library functions to pull card lists based on set abbreviation name `SOR, SHD, TWI, JTL, LOF, IBH, SEC, LAW, ASH, HMW, IC27`, plus `TS26` for Twin Suns 2026 deck cards
+- `./lib/swudb.py` library functions to pull card lists based on set abbreviation name `SOR, SHD, TWI, JTL, LOF, IBH, SEC, LAW, ASH, HMW, IC27, SKY`, plus `TS26` for Twin Suns 2026 deck cards
 - `./card_data/` cached JSON files for each set (loaded before hitting the API)
 - `lookup_card.py` Start of a card lookup script, should pull all info of a card based on set and card number and print it to console.
 - `sort_deck_by_set.py` Takes a deck list and outputs cards sorted by set. Useful for gathering cards from binders organized by set.
@@ -263,13 +263,13 @@ All set lists and format-legality rules live in **`lib/swudb.py`**. The `refresh
 
 ### Configuration knobs
 
-The constants you'll edit over time, all near the top of `lib/swudb.py`. `MAIN_SETS` holds the main numbered booster sets ("set 1" SOR through "set 9" HMW); `SUB_SETS` holds supplemental products (which people don't count as numbered sets). Premier legality is orthogonal — it lives entirely in the `PREMIER_*` sets, which mix main and sub sets:
+The constants you'll edit over time, all near the top of `lib/swudb.py`. `MAIN_SETS` holds the main numbered booster sets ("set 1" SOR through "set 10" SKY); `SUB_SETS` holds supplemental products (which people don't count as numbered sets). Premier legality is orthogonal — it lives entirely in the `PREMIER_*` sets, which mix main and sub sets:
 
 ```python
-MAIN_SETS               = ['sor', 'shd', 'twi', 'jtl', 'lof', 'sec', 'law', 'ash', 'hmw']
+MAIN_SETS               = ['sor', 'shd', 'twi', 'jtl', 'lof', 'sec', 'law', 'ash', 'hmw', 'sky']
 SUB_SETS                = ['ibh', 'ts26', 'ic27']  # supplemental products, release order
 PREMIER_LEGAL_SETS      = {"JTL", "LOF", "IBH", "SEC", "LAW", "ASH", "HMW"}
-PREMIER_PENDING_SETS    = {"IC27"}       # auto-flip Premier-legal at release - 7 days
+PREMIER_PENDING_SETS    = {"IC27", "SKY"}  # auto-flip Premier-legal at release - 7 days
 PREMIER_LEGAL_DATE_OVERRIDES = {"IC27": "11/27/26"}  # explicit flip date when it isn't release - 7
 PREMIER_ROTATED_SETS    = {"SOR", "SHD", "TWI"}
 PREMIER_EXCLUDED_SETS   = {"TS26"}       # main-class but never Premier-legal
@@ -277,7 +277,7 @@ PREMIER_SUSPENDED_CARDS = {...}          # card-name bans, independent of set le
 ROTATION_BLOCKS         = {"JTL": "A", "LAW": "B", ...}  # rotation-symbol letter per set ('' = unlettered first block)
 ```
 
-Everything else — Eternal and Twin Suns legality (currently no rotation or bans), promo / OP / prerelease parent inheritance, and the pre-release auto-flip — is derived automatically by `set_legality()` from the `/sets` API catalog and today's date.
+Everything else — Eternal and Twin Suns legality (no rotation; Eternal's only bans are `ETERNAL_BANNED_CARDS`), promo / OP / prerelease parent inheritance, and the pre-release auto-flip — is derived automatically by `set_legality()` from the `/sets` API catalog and today's date.
 
 `MAIN_SETS` / `SUB_SETS` lowercase entries drive cache file naming, sort/display order, and the `VALID_SETS` allowlist used by `refresh_cache.py`. The four `PREMIER_*` sets drive what `validate_deck_format.py` accepts.
 
@@ -291,7 +291,7 @@ Everything else — Eternal and Twin Suns legality (currently no rotation or ban
 
 **A pending set passes its pre-release threshold (e.g., `ASH` on 2026-07-10).** No action required — `set_legality()` auto-flips it Premier-legal. As a one-line cleanup, move the ID from `PREMIER_PENDING_SETS` to `PREMIER_LEGAL_SETS` so the data matches reality (done for `ASH` on 2026-07-26).
 
-**A block rotates out of Premier.** Sets rotate a whole block at a time — the block is the letter in the rotation symbol at the bottom of each card, recorded in `ROTATION_BLOCKS` (no letter: `SOR`/`SHD`/`TWI`, already rotated; A: `JTL`/`LOF`/`SEC`; B: `IBH`/`LAW`/`ASH`/`HMW`/`IC27`; `TS26` has no block because blocks only apply to Premier). Move every ID in the block from `PREMIER_LEGAL_SETS` to `PREMIER_ROTATED_SETS`. Cards from those sets still pass Premier validation if their name appears in any set still in `PREMIER_LEGAL_SETS` (the reprint rule). Next expected: Block A rotates when Legacy of Skywalker (set 10) releases in early 2027. When a new set is added, give it a `ROTATION_BLOCKS` entry too; `refresh_cache.py --list` shows the block in its `blk` column and `find_card.py` prints it beside the card name.
+**A block rotates out of Premier.** Sets rotate a whole block at a time — the block is the letter in the rotation symbol at the bottom of each card, recorded in `ROTATION_BLOCKS` (no letter: `SOR`/`SHD`/`TWI`, already rotated; A: `JTL`/`LOF`/`SEC`; B: `IBH`/`LAW`/`ASH`/`HMW`/`IC27`; C: `SKY`; `TS26` has no block because blocks only apply to Premier). Move every ID in the block from `PREMIER_LEGAL_SETS` to `PREMIER_ROTATED_SETS`. Cards from those sets still pass Premier validation if their name appears in any set still in `PREMIER_LEGAL_SETS` (the reprint rule). Next expected: Block A rotates when Legacy of Skywalker (set 10, `SKY`) releases on 2/12/27. When a new set is added, give it a `ROTATION_BLOCKS` entry too; `refresh_cache.py --list` shows the block in its `blk` column and `find_card.py` prints it beside the card name.
 
 **A reprint sub set drops (like `IC27`, and Icons 2028 after it).** Add its ID to `SUB_SETS` and `PREMIER_PENDING_SETS` (or straight to `PREMIER_LEGAL_SETS` if it's already out). The reprint-name logic in `validate_deck_format.py` automatically re-enables any same-named rotated cards in Premier.
 
@@ -305,7 +305,9 @@ Everything else — Eternal and Twin Suns legality (currently no rotation or ban
 
 **A base changes the minimum deck size.** Minimum deck sizes (50 for Premier / Eternal, 80 for Twin Suns; no maximum) are adjusted by two JTL bases: **Thermal Oscillator** lowers the minimum by 5 and **Data Vault** raises it by 10 (`BASE_MIN_DECK_SIZE_MODIFIERS`). Add any new one to that map in `lib/swudb.py`.
 
-**Cards get suspended or unsuspended in Premier.** Edit `PREMIER_SUSPENDED_CARDS` in `lib/swudb.py`. Entries are full card names (`Name - Subtitle` for uniques) and are checked against leaders and bases as well as the main deck and sideboard. Last updated for the 11/9/26 Premier Format Update (Chimaera, Koska Reeves, Neel, Aggressive Negotiations) plus the ASH 011 Cad Bane leader. Eternal has no suspensions.
+**Cards get suspended or unsuspended in Premier.** Edit `PREMIER_SUSPENDED_CARDS` in `lib/swudb.py`. Entries are full card names (`Name - Subtitle` for uniques) and are checked against leaders and bases as well as the main deck and sideboard. Last updated for the 11/9/26 Premier Format Update (Chimaera, Koska Reeves, Neel, Aggressive Negotiations) plus the ASH 011 Cad Bane leader.
+
+**Cards get banned or unbanned in Eternal.** Edit `ETERNAL_BANNED_CARDS` in `lib/swudb.py` (card name → when the ban ends, shown in the error). Bases are keyed by name alone, units / leaders by `Name - Subtitle`. Currently: **Data Vault** (JTL 024), banned until Icons 2028 releases (August 2027) — remove it by hand then, and mirror the change in swudecktools' `ETERNAL_BANNED_CARDS`.
 
 ### Sanity-checking your changes
 

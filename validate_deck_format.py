@@ -29,6 +29,7 @@ from lib.swudb import (  # noqa: E402
     PREMIER_LEGAL_SETS,
     BASE_MIN_DECK_SIZE_MODIFIERS,
     CONSTRUCTED_MIN_DECK_SIZE,
+    ETERNAL_BANNED_CARDS,
     LIMITED_MIN_DECK_SIZE,
     TWIN_SUNS_MIN_DECK_SIZE,
     PREMIER_SUSPENDED_CARDS,
@@ -371,9 +372,29 @@ def validate_premier(deck, premier_reprint_names, catalog=None):
     return dedupe_reasons(reasons)
 
 
+def eternal_ban(card):
+    """The ETERNAL_BANNED_CARDS note for a card, or None if it's legal.
+
+    Matches the full "Name - Subtitle" or the bare name, since bases are keyed
+    by name alone (SWUDB gives them the planet as a subtitle).
+    """
+    full_name = format_card_name(card)
+    bare_name = (card.get("cardName") or "").strip()
+    return ETERNAL_BANNED_CARDS.get(full_name) or ETERNAL_BANNED_CARDS.get(bare_name)
+
+
 def validate_eternal(deck):
-    """Validate Eternal legality; all released cards are currently allowed."""
-    return dedupe_reasons(validate_constructed_structure(deck, max_copies=3))
+    """Validate Eternal legality: constructed structure (same as Premier) plus
+    card-name bans (ETERNAL_BANNED_CARDS). No rotation — every set
+    is legal."""
+    reasons = validate_constructed_structure(deck, max_copies=3)
+    cards = deck["leaders"] + ([deck["base"]] if deck["base"] else [])
+    cards += [entry["card"] for entry in deck["mainboard"] + deck["sideboard"]]
+    for card in cards:
+        note = eternal_ban(card)
+        if note:
+            reasons.append(f"{card_printing_label(card)} is banned in Eternal {note}.")
+    return dedupe_reasons(reasons)
 
 
 def validate_limited(deck):

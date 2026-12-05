@@ -6,14 +6,15 @@ import pandas as pd
 import requests
 
 # Main numbered booster sets in release order — "set 1" (SOR) through "set 9"
-# (HMW, Homeworlds, 10/9/26). Supplemental products go in SUB_SETS instead.
-# 2027 sets teased at Worlds 2026 (codes TBD), in timeline order: Legacy of
-# Skywalker (set 10), System Overload, Icons 2028 (a sub set, likely IC28),
-# Galaxy at War. Also announced: starting with set 10, every main set ships
+# (HMW, Homeworlds, 10/9/26), then "set 10" SKY (Legacy of Skywalker,
+# 2/12/27). Supplemental products go in SUB_SETS instead.
+# Rest of the 2027 schedule (codes TBD — add each here once announced):
+# System Overload (set 11, 5/7/27), Icons 2028 (a sub set, likely IC28,
+# August 2027), Galaxy at War (set 12, October 2027). Also announced: starting with set 10, every main set ships
 # with two Twin Suns decks, following the TS26 model — the sub set code holds
 # only the new Twin Suns-exclusive cards (Premier-excluded, like TS26), and
 # the rest of each deck is reprints carrying their own sets' codes.
-MAIN_SETS = ['sor', 'shd', 'twi', 'jtl', 'lof', 'sec', 'law', 'ash', 'hmw']
+MAIN_SETS = ['sor', 'shd', 'twi', 'jtl', 'lof', 'sec', 'law', 'ash', 'hmw', 'sky']
 
 # Sub sets — supplemental products between main sets, in release order.
 # IBH (Intro Battle: Hoth, 10/3/25) and IC27 (Icons 2027 Edition, 11/21/26)
@@ -41,8 +42,9 @@ MAIN_SET_CARD_THRESHOLD = 80
 # ===== Format legality =====
 #
 # Edit the four PREMIER_* sets below when sets release, rotate, or are
-# announced. Eternal and Twin Suns currently have no bans and no rotation, so
-# they are not configured per-set; everything in /sets is legal there.
+# announced. Eternal and Twin Suns have no rotation (Eternal's only bans are
+# card-name bans in ETERNAL_BANNED_CARDS), so they are not
+# configured per-set; everything in /sets is legal there.
 # Promo/OP-set parent inheritance and the pre-release auto-flip are derived by
 # set_legality() from the /sets catalog and today's date.
 
@@ -55,7 +57,7 @@ PREMIER_LEGAL_SETS = {"JTL", "LOF", "IBH", "SEC", "LAW", "ASH", "HMW"}
 # Upcoming sets that auto-flip Premier-legal at (release_date - PRERELEASE_DAYS),
 # or at their PREMIER_LEGAL_DATE_OVERRIDES date when one is set.
 # After release, optionally move to PREMIER_LEGAL_SETS for clarity.
-PREMIER_PENDING_SETS = {"IC27"}
+PREMIER_PENDING_SETS = {"IC27", "SKY"}
 
 # Sets explicitly rotated out of Premier (legal in Eternal / Twin Suns only).
 PREMIER_ROTATED_SETS = {"SOR", "SHD", "TWI"}
@@ -72,11 +74,12 @@ ROTATION_BLOCKS = {
     "SOR": "", "SHD": "", "TWI": "",
     "JTL": "A", "LOF": "A", "SEC": "A",
     "IBH": "B", "LAW": "B", "ASH": "B", "HMW": "B", "IC27": "B",
+    "SKY": "C",
 }
 
 
 def rotation_block(set_id, catalog=None):
-    """Return a set's rotation block: 'A' / 'B', '' for the unlettered first
+    """Return a set's rotation block: 'A' / 'B' / 'C', '' for the unlettered first
     block, or None when blocks don't apply (TS26, unknown sets).
 
     Pass the /sets catalog to resolve promo / OP sets through parentSetId.
@@ -96,10 +99,13 @@ PRERELEASE_DAYS = 7
 # that ASH is in PREMIER_LEGAL_SETS. HMW (Homeworlds) releases 10/9/26 ->
 # Premier-legal 10/2/26. IC27 releases 11/21/26 (Premier date: see below).
 # TS26 released 5/8/26 (catalog says 7/11/26) — display-only, Premier-excluded.
+# SKY (Legacy of Skywalker) releases 2/12/27 -> Premier-legal 2/5/27; it isn't
+# in swu-db's /sets catalog yet.
 RELEASE_DATE_OVERRIDES = {
     "ASH": "7/17/26",
     "HMW": "10/9/26",
     "IC27": "11/21/26",
+    "SKY": "2/12/27",
     "TS26": "5/8/26",
 }
 
@@ -135,6 +141,15 @@ PREMIER_SUSPENDED_CARDS = {
     "Koska Reeves - Warrior of Mandalore",
     "Neel - The Cutest Boy",
     "Aggressive Negotiations",
+}
+
+# Card-name bans in Eternal (mirrored in swudecktools' legality.ts), keyed by
+# card name like BASE_MIN_DECK_SIZE_MODIFIERS (bases match on name alone; units / leaders use
+# "Name - Subtitle"). Value = when the ban ends, for the error message.
+# Lift dates are approximate, so remove entries by hand when they end.
+ETERNAL_BANNED_CARDS = {
+    # JTL 024 base. Banned in Eternal until Icons 2028 releases (August 2027).
+    "Data Vault": "until Icons 2028 releases (August 2027)",
 }
 
 # On-disk cache of the /sets payload — keeps validator runs offline-capable.
@@ -217,7 +232,8 @@ def set_legality(set_id, catalog, today=None):
     """Return {'premier': bool, 'eternal': bool, 'twin_suns': bool} for set_id.
 
     Logic:
-        - Eternal and Twin Suns: every set is legal (no current rotation or bans).
+        - Eternal and Twin Suns: every set is legal (no rotation; Eternal's
+          card bans are checked separately via ETERNAL_BANNED_CARDS).
         - Premier: legal if the set's effective parent (parentSetId or self) is
           in PREMIER_LEGAL_SETS, OR is in PREMIER_PENDING_SETS and today
           has reached that parent's premier_legal_date().
