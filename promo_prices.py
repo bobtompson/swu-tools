@@ -130,7 +130,13 @@ def collect_promos(set_name, refresh=False):
     skip_groups = {tcgcsv.GROUPS[s][0] for s in swudb.VALID_SETS if s in tcgcsv.GROUPS}
     product_ids = {int(c['tcgplayerId']) for c in cards
                    if str(c.get('tcgplayerId') or '').isdigit()}
-    products = tcgcsv.get_prices_by_product_id(product_ids, skip_groups)
+    # Cards swu-db hasn't given a tcgplayerId yet (including swudb.com
+    # fill-ins) fall back to a TCGplayer number + name match
+    no_id = {int(c['Number']): c['Name'] for c in cards
+             if not str(c.get('tcgplayerId') or '').isdigit()}
+    matched_ids = tcgcsv.match_products_by_number(no_id, skip_groups, product_ids)
+    products = tcgcsv.get_prices_by_product_id(
+        product_ids | set(matched_ids.values()), skip_groups)
     if products is None:
         products = {}
 
@@ -139,7 +145,10 @@ def collect_promos(set_name, refresh=False):
         subtitle = card.get('Subtitle')
         name = f"{card['Name']} - {subtitle}" if isinstance(subtitle, str) and subtitle else card['Name']
         label = str(card.get('VariantType') or '')
+        # A missing tcgplayerId is NaN after the DataFrame round trip (truthy)
         tcg_id = str(card.get('tcgplayerId') or '')
+        if not tcg_id.isdigit():
+            tcg_id = str(matched_ids.get(int(card['Number']), ''))
         product = products.get(int(tcg_id)) if tcg_id.isdigit() else None
         price = pick_price(product['printings'], label) if product else {}
         entries.append({

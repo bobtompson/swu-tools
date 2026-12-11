@@ -426,6 +426,10 @@ def fetch_remote_cards(set_name, timeout=30, fill_gaps=True):
     When swu-db is missing some of the set's numbered cards (it lags during
     spoiler season), the gaps are filled from swudb.com — see
     fill_from_swudb_com. Pass fill_gaps=False for swu-db's list alone.
+
+    Promo sets (anything outside VALID_SETS, e.g. P26) grow all season and
+    their catalog numberCards is stale, so gaps can't be detected — they are
+    always merged with swudb.com's list.
     """
     response = requests.get(f'https://api.swu-db.com/cards/{set_name.lower()}',
                             timeout=timeout)
@@ -433,6 +437,8 @@ def fetch_remote_cards(set_name, timeout=30, fill_gaps=True):
     rows = response.json().get('data', [])
 
     if fill_gaps:
+        if set_name.lower() not in VALID_SETS:
+            return fill_from_swudb_com(set_name, rows, timeout=timeout)
         info = next((s for s in get_sets_catalog()
                      if s.get('setId') == set_name.upper()), None)
         card_count = (info or {}).get('numberCards')

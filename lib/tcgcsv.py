@@ -344,6 +344,50 @@ def get_prices_by_product_id(product_ids, skip_group_ids=(), timeout=30):
     return found
 
 
+def _base_name(product_name):
+    """Card name without subtitle or qualifiers, lowercased:
+    'Maul - One Last Lesson (Foil)' -> 'maul'."""
+    return _front_name(product_name).split(' - ')[0].strip().lower()
+
+
+def match_products_by_number(names_by_number, skip_group_ids=(), exclude_ids=(),
+                             timeout=30):
+    """Find productIds for promo cards that have no tcgplayerId yet.
+
+    names_by_number maps card number (int) -> card name (no subtitle). A card
+    matches a product in any non-skipped group with the same number and base
+    name; the promo groups mostly share swu-db's numbering, and requiring the
+    name guards against the cases where they don't. Cards matching zero or
+    several products (e.g. two prize tiers filed under one number) are left
+    out, as are products in exclude_ids (already claimed by a tcgplayerId).
+    Returns {number: productId}; {} if the group list can't be fetched.
+    """
+    wanted = {number: name.strip().lower() for number, name in names_by_number.items()}
+    if not wanted:
+        return {}
+    try:
+        groups = _fetch_results(f'{CATEGORY_ID}/groups', timeout)
+    except (requests.RequestException, KeyError, ValueError) as e:
+        print(f'Error: Could not fetch the TCGplayer group list: {e}')
+        return {}
+
+    candidates = {}
+    for group in groups:
+        if group['groupId'] in skip_group_ids:
+            continue
+        try:
+            products = _fetch_results(f"{CATEGORY_ID}/{group['groupId']}/products", timeout)
+        except (requests.RequestException, KeyError, ValueError) as e:
+            print(f"Warning: skipped TCGplayer group {group['name']}: {e}")
+            continue
+        for product in products:
+            number = _card_number(product)
+            if (number in wanted and product['productId'] not in exclude_ids
+                    and _base_name(product['name']) == wanted[number]):
+                candidates.setdefault(number, []).append(product['productId'])
+    return {number: ids[0] for number, ids in candidates.items() if len(ids) == 1}
+
+
 def get_showcase_list(set_name, timeout=30):
     """Get the showcase (collector leader) variants of a set with prices.
 
